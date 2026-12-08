@@ -7,14 +7,12 @@ cask "pinger" do
   desc "Triage-focused Matrix desktop client with local AI assistance"
   homepage "https://github.com/cataWalter/pinger"
 
-  depends_on macos: ">= :ventura"
+  depends_on macos: :ventura
 
   app "Pinger.app"
 
-  postflight do
-    system_command "/usr/bin/xattr",
-                   args: ["-rd", "com.apple.quarantine", "#{appdir}/Pinger.app"],
-                   sudo: false
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-rd", "com.apple.quarantine", "{{appdir}}/Pinger.app"]
   end
 
   zap trash: [
