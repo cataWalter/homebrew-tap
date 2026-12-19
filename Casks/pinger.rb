@@ -1,8 +1,8 @@
 cask "pinger" do
-  version "0.54"
-  sha256 "62a0960ccd09d255e8d745a81263bcb397545391851f92e271a632cc9c16b300"
+  version "0.55"
+  sha256 "807ef7c28df4e5dd80a2561f17e7faabd4d918c7e2d9736c292246ef62da8db7"
 
-  url "https://github.com/cataWalter/pinger/releases/download/v0.54/Pinger-0.54-macos-universal.dmg"
+  url "https://github.com/cataWalter/pinger/releases/download/v0.55/Pinger-0.55-macos-universal.dmg"
   name "Pinger"
   desc "Triage-focused Matrix desktop client with local AI assistance"
   homepage "https://github.com/cataWalter/pinger"
