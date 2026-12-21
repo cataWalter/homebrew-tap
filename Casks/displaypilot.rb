@@ -1,6 +1,6 @@
 cask "displaypilot" do
-  version "1.2.0"
-  sha256 "97698c5741efdf0164d3c685164dc3228cee22e8922a91248cf7381f8988e978"
+  version "1.3.0"
+  sha256 "8a44a3f9703d5b449b45d23db98676db9324fffc34b36e1a3893ccc6af92ea74"
 
   url "https://github.com/cataWalter/DisplayPilot/releases/download/v#{version}/DisplayPilot-#{version}.zip"
   name "DisplayPilot"
@@ -13,6 +13,7 @@ cask "displaypilot" do
 
   zap trash: [
     "~/Library/Preferences/com.ronald.DisplayPilot.plist",
+    "~/Library/Application Support/DisplayPilot",
     "~/Library/Application Support/InternalDisplayOff",
   ]
 
