@@ -1,0 +1,90 @@
+name: Update xournal++ cask
+
+on:
+  schedule:
+    - cron: "0 6 * * *" # daily at 06:00 UTC
+  workflow_dispatch:    # allows manual trigger from the Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check latest release and update cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          CASK="Casks/xournal++.rb"
+          REPO="xournalpp/xournalpp"
+
+          CURRENT=$(sed -nE 's/^[[:space:]]*version "([^"]+)".*/\1/p' "$CASK" | head -n1)
+          RELEASE_JSON=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/$REPO/releases/latest")
+
+          LATEST_TAG=$(jq -r '.tag_name' <<< "$RELEASE_JSON")
+          LATEST="${LATEST_TAG#v}"
+
+          echo "Current: $CURRENT | Latest: $LATEST"
+          if [[ "$CURRENT" == "$LATEST" ]]; then
+            echo "Already up to date."
+            exit 0
+          fi
+
+          ARM_ASSET="xournalpp-${LATEST}-macOS-ARM64.dmg"
+          X64_ASSET="xournalpp-${LATEST}-macOS-X64.dmg"
+
+          # Wait until both macOS DMGs are attached to the release
+          if ! jq -e --arg a "$ARM_ASSET" --arg x "$X64_ASSET" \
+            '([.assets[].name] | index($a) != null) and ([.assets[].name] | index($x) != null)' \
+            <<< "$RELEASE_JSON" > /dev/null; then
+            echo "macOS DMGs for $LATEST are not uploaded yet; will retry next run."
+            exit 0
+          fi
+
+          get_sha256() {
+            local asset_name="$1"
+            local asset_json digest url
+            asset_json=$(jq -e --arg name "$asset_name" '.assets[] | select(.name == $name)' <<< "$RELEASE_JSON")
+            digest=$(jq -r '.digest // empty' <<< "$asset_json")
+            if [[ "$digest" == sha256:* ]]; then
+              echo "${digest#sha256:}"
+            else
+              url=$(jq -r '.browser_download_url' <<< "$asset_json")
+              curl -fsSL "$url" | sha256sum | awk '{print $1}'
+            fi
+          }
+
+          ARM_SHA=$(get_sha256 "$ARM_ASSET")
+          X64_SHA=$(get_sha256 "$X64_ASSET")
+
+          [[ "$ARM_SHA" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$X64_SHA" =~ ^[0-9a-f]{64}$ ]]
+
+          VERSION="$LATEST" ARM_SHA="$ARM_SHA" X64_SHA="$X64_SHA" CASK="$CASK" python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+
+          path = Path(os.environ["CASK"])
+          text = path.read_text()
+
+          text, n1 = re.subn(r'(^\s*version ")[^"]+(")', rf'\g<1>{os.environ["VERSION"]}\g<2>', text, count=1, flags=re.M)
+          text, n2 = re.subn(r'(arm:\s*")[0-9a-f]{64}(")', rf'\g<1>{os.environ["ARM_SHA"]}\g<2>', text, count=1)
+          text, n3 = re.subn(r'(intel:\s*")[0-9a-f]{64}(")', rf'\g<1>{os.environ["X64_SHA"]}\g<2>', text, count=1)
+
+          assert (n1, n2, n3) == (1, 1, 1), f"Unexpected replacement counts: {(n1, n2, n3)}"
+          path.write_text(text)
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$CASK"
+          git commit -m "Update xournal++ to $LATEST"
+          git push
